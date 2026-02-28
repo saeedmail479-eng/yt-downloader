@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>YT Downloader</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d0d0f;
+      --card: rgba(255,255,255,0.05);
+      --card-border: rgba(255,255,255,0.09);
+      --card-hover: rgba(255,255,255,0.08);
+      --text: #f0f0f0;
+      --muted: rgba(255,255,255,0.38);
+      --accent: #3b82f6;
+      --accent-glow: rgba(59,130,246,0.35);
+      --red: #ef4444;
+      --radius: 16px;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 60px 20px 100px;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    .blob {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(100px);
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.18;
+    }
+    .blob-1 { width: 500px; height: 500px; background: #2563eb; top: -100px; left: -150px; }
+    .blob-2 { width: 400px; height: 400px; background: #7c3aed; bottom: 0; right: -100px; }
+
+    .container {
+      width: 100%;
+      max-width: 560px;
+      position: relative;
+      z-index: 1;
+    }
+
+    header {
+      margin-bottom: 40px;
+      animation: fadeUp 0.5s ease both;
+    }
+
+    .logo-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 6px;
+    }
+
+    .logo-icon {
+      width: 36px; height: 36px;
+      background: var(--accent);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 0 20px var(--accent-glow);
+    }
+
+    .logo-icon svg { width: 18px; height: 18px; fill: #fff; }
+
+    h1 { font-size: 20px; font-weight: 600; letter-spacing: -0.3px; }
+
+    .subtitle { font-size: 14px; color: var(--muted); font-weight: 400; padding-left: 48px; }
+
+    .search-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius);
+      padding: 20px;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      margin-bottom: 12px;
+      animation: fadeUp 0.5s ease 0.1s both;
+    }
+
+    .input-row { display: flex; gap: 10px; }
+
+    input[type="text"] {
+      flex: 1;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 14px;
+      font-family: 'DM Sans', sans-serif;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    input[type="text"]:focus {
+      border-color: var(--accent);
+      background: rgba(59,130,246,0.07);
+    }
+
+    input::placeholder { color: var(--muted); }
+
+    .fetch-btn {
+      background: var(--accent);
+      border: none;
+      border-radius: 10px;
+      padding: 12px 22px;
+      font-size: 14px;
+      font-weight: 500;
+      font-family: 'DM Sans', sans-serif;
+      color: #fff;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: opacity 0.2s, transform 0.1s, box-shadow 0.2s;
+      box-shadow: 0 4px 16px var(--accent-glow);
+    }
+
+    .fetch-btn:hover { opacity: 0.88; }
+    .fetch-btn:active { transform: scale(0.97); }
+    .fetch-btn:disabled { opacity: 0.35; cursor: not-allowed; box-shadow: none; }
+
+    .status {
+      font-size: 13px;
+      color: var(--muted);
+      min-height: 18px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 4px;
+      margin-bottom: 20px;
+    }
+
+    .status.error { color: var(--red); }
+
+    .spinner {
+      width: 13px; height: 13px;
+      border: 2px solid rgba(255,255,255,0.15);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      flex-shrink: 0;
+    }
+
+    .result-panel {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      display: none;
+      animation: fadeUp 0.35s ease both;
+    }
+
+    .result-panel.visible { display: block; }
+
+    .video-info {
+      display: flex;
+      gap: 14px;
+      padding: 18px;
+      border-bottom: 1px solid var(--card-border);
+    }
+
+    .video-thumb {
+      width: 118px; height: 66px;
+      object-fit: cover;
+      border-radius: 8px;
+      flex-shrink: 0;
+      background: rgba(255,255,255,0.06);
+    }
+
+    .video-meta {
+      flex: 1; overflow: hidden;
+      display: flex; flex-direction: column;
+      justify-content: center; gap: 5px;
+    }
+
+    .video-title {
+      font-size: 14px; font-weight: 500; line-height: 1.45;
+      overflow: hidden; display: -webkit-box;
+      -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    }
+
+    .video-sub { font-size: 12px; color: var(--muted); }
+
+    .formats-header {
+      padding: 16px 18px 8px;
+      font-size: 11px; font-weight: 600;
+      color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px;
+    }
+
+    .formats-list {
+      padding: 0 12px 12px;
+      display: flex; flex-direction: column; gap: 5px;
+    }
+
+    .format-row {
+      display: flex; align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 10px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .format-row:hover {
+      background: var(--card-hover);
+      border-color: rgba(255,255,255,0.12);
+    }
+
+    .format-info { display: flex; align-items: center; gap: 10px; }
+
+    .format-quality { font-size: 13px; font-weight: 600; color: var(--text); min-width: 40px; }
+
+    .format-tag {
+      font-size: 11px; font-weight: 500;
+      padding: 2px 7px; border-radius: 5px;
+      background: rgba(59,130,246,0.15); color: #60a5fa;
+    }
+
+    .format-tag.audio-tag {
+      background: rgba(168,85,247,0.15); color: #c084fc;
+    }
+
+    .format-size { font-size: 12px; color: var(--muted); }
+
+    .dl-btn {
+      padding: 7px 16px;
+      font-size: 13px; font-weight: 500;
+      font-family: 'DM Sans', sans-serif;
+      background: rgba(59,130,246,0.15);
+      color: #60a5fa;
+      border: 1px solid rgba(59,130,246,0.25);
+      border-radius: 8px;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-block;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+      white-space: nowrap;
+    }
+
+    .dl-btn:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    .note {
+      margin-top: 16px;
+      font-size: 12px;
+      color: rgba(255,255,255,0.2);
+      text-align: center;
+      animation: fadeUp 0.5s ease 0.3s both;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div class="blob blob-1"></div>
+  <div class="blob blob-2"></div>
+
+  <div class="container">
+    <header>
+      <div class="logo-row">
+        <div class="logo-icon">
+          <svg viewBox="0 0 24 24"><path d="M19.59 7a2.4 2.4 0 0 0-1.69-1.7C16.46 5 12 5 12 5s-4.46 0-5.9.3A2.4 2.4 0 0 0 4.41 7 25 25 0 0 0 4 12a25 25 0 0 0 .41 5 2.4 2.4 0 0 0 1.69 1.7C7.54 19 12 19 12 19s4.46 0 5.9-.3A2.4 2.4 0 0 0 19.59 17 25 25 0 0 0 20 12a25 25 0 0 0-.41-5zM10 15V9l5 3-5 3z"/></svg>
+        </div>
+        <h1>YT Downloader</h1>
+      </div>
+      <p class="subtitle">Paste any YouTube link to get download options</p>
+    </header>
+
+    <div class="search-card">
+      <div class="input-row">
+        <input type="text" id="urlInput" placeholder="https://youtube.com/watch?v=..."/>
+        <button class="fetch-btn" id="fetchBtn" onclick="fetchVideo()">Get links</button>
+      </div>
+    </div>
+
+    <div class="status" id="status"></div>
+
+    <div class="result-panel" id="resultPanel">
+      <div class="video-info">
+        <img class="video-thumb" id="thumb" src="" alt=""/>
+        <div class="video-meta">
+          <div class="video-title" id="videoTitle"></div>
+          <div class="video-sub" id="videoSub"></div>
+        </div>
+      </div>
+      <div class="formats-header">Available formats</div>
+      <div class="formats-list" id="formatsGrid"></div>
+    </div>
+
+    <p class="note">Only download content you have the right to use.</p>
+  </div>
+
+  <script>
+    // Points to your own backend — no API key needed!
+    // During development this uses localhost, on Render it auto-detects the origin.
+    const API_BASE = window.location.hostname === "localhost"
+      ? "http://localhost:3000"
+      : window.location.origin;
+
+    function setStatus(msg, type = '') {
+      const el = document.getElementById('status');
+      el.className = 'status ' + type;
+      el.innerHTML = type === 'loading'
+        ? `<div class="spinner"></div>${msg}`
+        : msg;
+    }
+
+    function formatDuration(s) {
+      if (!s) return '';
+      const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+      return h > 0
+        ? `${h}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`
+        : `${m}:${String(sec).padStart(2,'0')}`;
+    }
+
+    function formatSize(bytes) {
+      if (!bytes) return '';
+      if (bytes > 1048576) return `${(bytes / 1048576).toFixed(1)} MB`;
+      return `${(bytes / 1024).toFixed(0)} KB`;
+    }
+
+    async function fetchVideo() {
+      const url = document.getElementById('urlInput').value.trim();
+      const panel = document.getElementById('resultPanel');
+
+      if (!url) { setStatus('Please enter a YouTube URL.', 'error'); return; }
+
+      panel.classList.remove('visible');
+      document.getElementById('fetchBtn').disabled = true;
+      setStatus('Fetching video info…', 'loading');
+
+      try {
+        const res = await fetch(`${API_BASE}/api/info?url=${encodeURIComponent(url)}`);
+        const data = await res.json();
+
+        if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
+
+        document.getElementById('videoTitle').textContent = data.title || 'Unknown title';
+        document.getElementById('videoSub').textContent = [
+          data.uploader,
+          data.duration ? formatDuration(data.duration) : null
+        ].filter(Boolean).join(' · ');
+        document.getElementById('thumb').src = data.thumbnail || '';
+
+        const grid = document.getElementById('formatsGrid');
+        grid.innerHTML = '';
+
+        // Show muxed (video+audio) first, then video-only, then audio-only
+        const muxed     = data.formats.filter(f => f.isMuxed);
+        const videoOnly = data.formats.filter(f => f.isVideoOnly);
+        const audioOnly = data.formats.filter(f => f.isAudioOnly);
+        const sorted    = [...muxed, ...videoOnly, ...audioOnly];
+
+        if (!sorted.length) {
+          grid.innerHTML = '<p style="font-size:13px;color:var(--muted);padding:6px 4px">No formats found.</p>';
+        } else {
+          sorted.slice(0, 14).forEach(f => {
+            const label   = f.quality || (f.height ? `${f.height}p` : (f.isAudioOnly ? 'Audio' : 'Unknown'));
+            const tagText = f.isAudioOnly ? f.ext.toUpperCase() : f.ext.toUpperCase();
+            const isAudio = f.isAudioOnly;
+            const size    = formatSize(f.filesize);
+            const fps     = f.fps && !f.isAudioOnly ? `${f.fps}fps` : '';
+
+            const row = document.createElement('div');
+            row.className = 'format-row';
+            row.innerHTML = `
+              <div class="format-info">
+                <span class="format-quality">${label}</span>
+                <span class="format-tag ${isAudio ? 'audio-tag' : ''}">${tagText}</span>
+                ${fps ? `<span class="format-size">${fps}</span>` : ''}
+                ${size ? `<span class="format-size">${size}</span>` : ''}
+              </div>
+              <a class="dl-btn" href="${f.url}" target="_blank" rel="noopener">Download</a>`;
+            grid.appendChild(row);
+          });
+        }
+
+        panel.classList.add('visible');
+        setStatus('');
+      } catch (err) {
+        setStatus(err.message, 'error');
+      } finally {
+        document.getElementById('fetchBtn').disabled = false;
+      }
+    }
+
+    document.getElementById('urlInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter') fetchVideo();
+    });
+  </script>
+</body>
+</html>
